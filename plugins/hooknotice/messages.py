@@ -175,7 +175,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "settings.screen_missing": "{name}（未接続）",
         "settings.screen_hint": "次の通知から反映。見つからないとき（外したときなど）は主ディスプレイに出す",
         "settings.width": "通知の横幅（既定 {default}）",
-        "settings.auto_limit": "幅に合わせて自動",
+        "settings.width_hint": "通知の端をドラッグすると大きさを変えられる。変えた通知は列から外れて浮き、"
+                               "ドラッグで動かせる（✕で閉じる）。この横幅は変わらない",
+        "settings.font_scale": "文字の大きさ（既定 {default}）",
+        "settings.font_scale_hint": "次の通知から反映。通知の上で ⌘＋ホイール（Windows は Ctrl＋ホイール）を回すと、"
+                                    "その通知だけ変えられる",
+        "settings.auto_limit": "幅と文字の大きさに合わせて自動",
         "settings.chars_suffix": " 文字",
         "settings.line_limit": "長いコマンドを改行する文字数",
         "settings.delay_fixed": "固定",
@@ -384,7 +389,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "settings.screen_hint": "Applies from the next notification. If it is not found (for example, unplugged), "
                                 "the main display is used",
         "settings.width": "Notification width (default {default})",
-        "settings.auto_limit": "Fit to width",
+        "settings.width_hint": "Drag a notification's edge to resize it. A resized notification leaves the stack and "
+                               "floats; drag it to move it and close it with ✕. This width does not change",
+        "settings.font_scale": "Text size (default {default})",
+        "settings.font_scale_hint": "Applies from the next notification. ⌘ + scroll wheel (Ctrl + scroll wheel on "
+                                    "Windows) over a notification changes that notification only",
+        "settings.auto_limit": "Fit to width and text size",
         "settings.chars_suffix": " chars",
         "settings.line_limit": "Wrap long commands at",
         "settings.delay_fixed": "Fixed",

@@ -59,6 +59,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QBoxLayout,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -73,6 +74,7 @@ from PySide6.QtWidgets import (
 )
 
 CONFIG = load_config()
+QWIDGETSIZE_MAX = (1 << 24) - 1  # Qt の QWIDGETSIZE_MAX（PySide6 からは読み込めない）
 WIDTH = CONFIG.width  # config.json の width（既定 600）
 HEIGHT = 110  # 最小の高さ。内容が多いときは画面に収まる範囲で縦に伸びる
 MARGIN = 16
@@ -89,6 +91,28 @@ MOVE_ANIMATION_MS = 200
 CLICK_SHRINK_RATIO = 0.94
 CLICK_ANIMATION_MS = 120
 INPUT_LINES = 3  # 入力欄の高さ（行数）。それより長い入力はスクロールする
+
+# 端をドラッグしてサイズを変える。変えたカードは、ボタンを離した時点で列から外れて浮く（他のカードは詰めて並び直す）
+RESIZE_MARGIN = 6  # ウィンドウの端からこの距離（px）までを、サイズを変える「端」とみなす
+MIN_WIDTH = 280  # サイズを変えるときの最小の幅（設定の width の下限と同じ）
+COMMAND_MIN_HEIGHT = 40  # 画面に収まらないとき・自由な大きさのとき、コマンド欄はこの高さまで縮める
+TITLE_BUTTON_PX = 20  # タイトル行のボタン（🔕・⚙・✕）の一辺。文字の大きさに合わせて伸ばす
+
+# 文字の大きさ。設定の font_scale（%）が既定で、カード上の ⌘＋ホイール（Windows は Ctrl＋ホイール）でそのカードだけ変える
+FONT_SCALE_MIN, FONT_SCALE_MAX = 0.8, 2.0
+FONT_SCALE_STEP = 0.1
+WHEEL_STEP = 120  # ホイール1目盛り分の angleDelta。トラックパッドの細かい量は貯めて1段にする
+# 各欄の文字サイズ（100% のときの px）。STYLE_SHEET の {px_*} に、倍率を掛けて差し込む
+FONT_PX = {
+    "title": 13,
+    "body": 11,
+    "description": 12,
+    "command": 11,
+    "explain": 11,
+    "input": 12,
+    "button": 14,
+    "action": 12,
+}
 
 BASE_HUE_DEGREES = 220.0
 HUE_JITTER_DEGREES = 20.0
@@ -151,15 +175,15 @@ STYLE_SHEET = """
     QLabel#title {{
         color: {title};
         font-weight: bold;
-        font-size: 13px;
+        font-size: {px_title}px;
     }}
     QLabel#body {{
         color: {body};
-        font-size: 11px;
+        font-size: {px_body}px;
     }}
     QLabel#description {{
         color: {description};
-        font-size: 12px;
+        font-size: {px_description}px;
     }}
     QTextEdit#command {{
         color: {command};
@@ -168,7 +192,7 @@ STYLE_SHEET = """
         border-radius: 6px;
         padding: 4px;
         font-family: Menlo, Monaco, Consolas, monospace;
-        font-size: 11px;
+        font-size: {px_command}px;
     }}
     QTextBrowser#explain, QTextBrowser#markdown {{
         color: {explain};
@@ -176,7 +200,7 @@ STYLE_SHEET = """
         border: none;
         border-radius: 6px;
         padding: 4px;
-        font-size: 11px;
+        font-size: {px_explain}px;
     }}
     QPlainTextEdit#input {{
         color: {command};
@@ -184,7 +208,7 @@ STYLE_SHEET = """
         border: 1px solid {action_bg_hover};
         border-radius: 6px;
         padding: 2px;
-        font-size: 12px;
+        font-size: {px_input}px;
     }}
     QPlainTextEdit#input[unused="true"] {{
         color: {scrollbar};
@@ -204,7 +228,7 @@ STYLE_SHEET = """
         color: {close};
         background: transparent;
         border: none;
-        font-size: 14px;
+        font-size: {px_button}px;
     }}
     QPushButton:hover {{
         color: {close_hover};
@@ -213,7 +237,7 @@ STYLE_SHEET = """
         color: {action};
         background: {action_bg};
         border-radius: 6px;
-        font-size: 12px;
+        font-size: {px_action}px;
         padding: 4px 14px;
     }}
     QPushButton#action:hover {{
@@ -226,7 +250,7 @@ STYLE_SHEET = """
         color: #ffffff;
         background: #2f6fde;
         border-radius: 6px;
-        font-size: 12px;
+        font-size: {px_action}px;
         padding: 4px 14px;
     }}
     QPushButton#primary:hover {{
@@ -240,7 +264,7 @@ STYLE_SHEET = """
         color: {action};
         background: {action_bg};
         border-radius: 6px;
-        font-size: 12px;
+        font-size: {px_action}px;
         padding: 4px 10px;
         text-align: left;
     }}
@@ -349,6 +373,14 @@ class StackSlot:
                 self._write(f, entries)
         except OSError:
             pass
+
+    def pids(self) -> tuple:
+        """表示中の（列に並んでいる）通知の pid を到着順に返す。列から外れたカードが、列の変化に気づくために使う。"""
+        try:
+            with locked_state(STATE_PATH) as f:
+                return tuple(e.get("pid") for e in self._read(f))
+        except OSError:
+            return ()
 
     def release(self) -> None:
         try:
@@ -467,6 +499,14 @@ class NotificationWindow(QWidget):
         self._slot = slot
         self._stack_heights: list[int] | None = None
         self._closing = False
+        self._font_scale = CONFIG.font_scale / 100  # このカードの文字の大きさ（⌘＋ホイールで変わる）
+        self._wheel_delta = 0  # ⌘＋ホイールの、まだ1段に届いていない量
+        self._title_buttons: list[QPushButton] = []
+        # マウスの操作中の状態。None / ("click"|"move"|"resize", ...)。press で決め、move・release で使う
+        self._drag: tuple | None = None
+        self._free_size = False  # 端をドラッグして大きさを変えた（内容に合わせた高さの固定をやめた）
+        self._floating = False  # 列から外れて浮いている（ドラッグで動かせ、✕でだけ閉じる）
+        self._stack_pids: tuple = ()  # 浮いているカードが最後に見た列の並び
         self._move_anim: QPropertyAnimation | None = None
         self._close_anim: QPropertyAnimation | None = None
 
@@ -477,6 +517,7 @@ class NotificationWindow(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_DeleteOnClose, True)
+        self.setMouseTracking(True)  # 端にマウスが乗ったら、サイズを変えるカーソルにする
         self.setFixedWidth(WIDTH)
         # 高さの計算にフォントサイズが効くため、レイアウトより先にスタイルを当てる
         self._init_highlight_params()
@@ -491,11 +532,9 @@ class NotificationWindow(QWidget):
         title_label.setObjectName("title")
         title_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         settings_button = QPushButton("⚙")
-        settings_button.setFixedSize(20, 20)
         settings_button.setToolTip(tr("window.settings_tooltip"))
         settings_button.clicked.connect(_open_settings)
         close_button = QPushButton("✕")
-        close_button.setFixedSize(20, 20)
         close_button.clicked.connect(
             lambda: self._animate_close(activate=False, result=RESULT_DISMISS)
         )
@@ -503,12 +542,14 @@ class NotificationWindow(QWidget):
         top_row.addStretch(1)
         if scene:
             self._mute_button = QPushButton("🔕")
-            self._mute_button.setFixedSize(20, 20)
             self._mute_button.setToolTip(tr("window.mute_tooltip"))
             self._mute_button.clicked.connect(self._confirm_mute)
             top_row.addWidget(self._mute_button)
+            self._title_buttons.append(self._mute_button)
         top_row.addWidget(settings_button)
         top_row.addWidget(close_button)
+        self._title_buttons += [settings_button, close_button]
+        self._fit_title_buttons()
         outer.addLayout(top_row)
 
         self._command_edit: QTextEdit | None = None
@@ -527,6 +568,7 @@ class NotificationWindow(QWidget):
             outer.addWidget(self._make_label(body, "body"))
         self._stretch_index = outer.count()  # 解説欄を差し込む位置（伸縮用の stretch の直前）
         outer.addStretch(1)
+        self._spacer = outer.itemAt(outer.count() - 1)  # 自由な大きさのときは伸ばさない（本文の欄を伸ばす）
         if actions and self._questions:
             for question in self._questions:
                 outer.addLayout(self._make_choice_list(question))
@@ -543,6 +585,8 @@ class NotificationWindow(QWidget):
             self._feedback_input.textChanged.connect(self._update_feedback_labels)
         self._layout = outer
         self._fit_height(outer)
+        # ⌘＋ホイールは、入力欄やコマンド欄の上でも文字の大きさの変更にする（子のスクロールより先に受け取る）
+        QApplication.instance().installEventFilter(self)
 
         self._init_gradient_params()
         self._gradient_phase = random.uniform(PHASE_RANGE_MIN, PHASE_RANGE_MAX)
@@ -791,7 +835,7 @@ class NotificationWindow(QWidget):
 
     def _set_markdown(self, view: QTextBrowser, text: str) -> None:
         view.setMarkdown(text)
-        self._polish_markdown(view)
+        self._polish_markdown(view, self._font_scale)
 
     def _make_explain_view(self) -> QTextBrowser:
         """解説を表示する欄。本文欄やコマンド欄と違い、クリックしても閉じず文字を選択できる。"""
@@ -799,6 +843,8 @@ class NotificationWindow(QWidget):
         # ボタン行の直前（コマンド欄・本文の後、伸縮用の stretch の前）に差し込む
         self._layout.insertWidget(self._stretch_index, view)
         view.show()  # 表示済みのウィンドウに後から加えた子は、明示しないと非表示のまま
+        if self._free_size:
+            self._free_view(view, EXPLAIN_MIN_HEIGHT)
         return view
 
     def _start_explain(self) -> None:
@@ -902,14 +948,26 @@ class NotificationWindow(QWidget):
             self._set_markdown(self._explain_view, text)
         else:
             self._explain_view.setPlainText(text)
-        # 高さを測り直して伸ばし、下に並ぶ通知にも新しい高さを知らせる
+        self._refit()
+
+    def _refit(self) -> None:
+        """内容や文字の大きさが変わったあとに、大きさを決め直す。
+
+        列に並んでいるカードは内容に合わせて高さを測り直し、下に並ぶ通知にも新しい高さを知らせる。
+        大きさを変えたカードは大きさを保ち、収まらない分は各欄をスクロールさせる。
+        """
+        if self._free_size:
+            self._fit_inputs()
+            self._update_free_minimum()
+            return
         self._fit_height(self._layout)
-        self._init_gradient_params()
-        self._slot.update_height(self.height())
+        self._update_gradient_points()
+        if not self._floating:
+            self._slot.update_height(self.height())
 
     @staticmethod
-    def _polish_markdown(view: QTextBrowser) -> None:
-        """Qt の Markdown 表示は狭いカードには大きく、コードも目立たないため書式を整える。"""
+    def _polish_markdown(view: QTextBrowser, scale: float = 1.0) -> None:
+        """Qt の Markdown 表示は狭いカードには大きく、コードも目立たないため書式を整える（scale は文字の大きさの倍率）。"""
         doc = view.document()
         doc.setIndentWidth(14)
         code_bg = THEMES[_current_theme()]["code_bg"]
@@ -920,7 +978,7 @@ class NotificationWindow(QWidget):
             if level:
                 cursor.select(QTextCursor.BlockUnderCursor)
                 fmt = QTextCharFormat()
-                fmt.setProperty(QTextFormat.FontPixelSize, EXPLAIN_HEADING_PX.get(level, 12))
+                fmt.setProperty(QTextFormat.FontPixelSize, round(EXPLAIN_HEADING_PX.get(level, 12) * scale))
                 # Qt は見出しに文字サイズの段階（h1 は +3）も付けており、px 指定の上に上乗せされるので 0 にする
                 fmt.setProperty(QTextFormat.FontSizeAdjustment, 0)
                 cursor.mergeCharFormat(fmt)
@@ -940,20 +998,19 @@ class NotificationWindow(QWidget):
                     frag_cursor.setPosition(frag.position() + frag.length(), QTextCursor.KeepAnchor)
                     fmt = QTextCharFormat()
                     fmt.setFontFamilies(["Menlo", "Monaco", "Consolas"])
-                    fmt.setProperty(QTextFormat.FontPixelSize, 11)  # 本文（11px）とそろえる
+                    fmt.setProperty(QTextFormat.FontPixelSize, round(FONT_PX["explain"] * scale))  # 本文とそろえる
                     if not in_code_block:  # コードブロックは行全体に背景を付けてある
                         fmt.setBackground(code_bg)
                     frag_cursor.mergeCharFormat(fmt)
                 it += 1
             block = block.next()
 
-    @staticmethod
-    def _fit_text_edit(edit: QTextEdit, layout: QVBoxLayout) -> None:
+    def _fit_text_edit(self, edit: QTextEdit, layout: QVBoxLayout) -> None:
         """QTextEdit 系の欄を、折り返した全文が収まる高さに固定する。"""
         edit.ensurePolished()
         margins = layout.contentsMargins()
         frame = edit.frameWidth() * 2 + 8  # 8: スタイルシートの padding 上下(左右)分
-        text_width = WIDTH - margins.left() - margins.right() - frame
+        text_width = self.width() - margins.left() - margins.right() - frame
         doc = edit.document().clone(edit)
         doc.setDefaultFont(edit.font())
         doc.setDefaultTextOption(edit.document().defaultTextOption())
@@ -974,15 +1031,12 @@ class NotificationWindow(QWidget):
                 shrinkable.append((view, EXPLAIN_MIN_HEIGHT))
         if self._command_edit is not None:
             self._fit_text_edit(self._command_edit, layout)
-            shrinkable.append((self._command_edit, 40))
-        for edit in self._inputs:
-            edit.ensurePolished()
-            text_height = edit.fontMetrics().lineSpacing() * INPUT_LINES + 2 * edit.document().documentMargin()
-            edit.setFixedHeight(round(text_height) + 6)  # 6: スタイルシートの padding と枠線の上下分
+            shrinkable.append((self._command_edit, COMMAND_MIN_HEIGHT))
+        self._fit_inputs()
         layout.activate()
         # 折り返しラベルが無いと totalHeightForWidth は -1 になるため最小サイズも見る
         height = max(
-            HEIGHT, layout.totalHeightForWidth(WIDTH), layout.minimumSize().height()
+            HEIGHT, layout.totalHeightForWidth(self.width()), layout.minimumSize().height()
         )
         overflow = height - max_height
         for edit, min_height in shrinkable:
@@ -994,14 +1048,219 @@ class NotificationWindow(QWidget):
             overflow -= current - reduced
         self.setFixedHeight(min(height, max_height))
 
-    def eventFilter(self, watched, event) -> bool:  # noqa: N802 (Qt override)
-        if event.type() == QEvent.MouseButtonPress:
+    def _fit_inputs(self) -> None:
+        """入力欄を INPUT_LINES 行ぶんの高さにする（文字の大きさが変わったら測り直す）。"""
+        for edit in self._inputs:
+            edit.ensurePolished()
+            text_height = edit.fontMetrics().lineSpacing() * INPUT_LINES + 2 * edit.document().documentMargin()
+            edit.setFixedHeight(round(text_height) + 6)  # 6: スタイルシートの padding と枠線の上下分
+
+    def _fit_title_buttons(self) -> None:
+        side = round(TITLE_BUTTON_PX * self._font_scale)
+        for button in self._title_buttons:
+            button.setFixedSize(side, side)
+
+    # --- 自由な大きさ（端のドラッグ）と、列から外れたカード
+
+    def _free_view(self, view: QTextEdit, min_height: int) -> None:
+        """本文の欄の高さの固定をやめ、ウィンドウの大きさに合わせて伸び縮みさせる（収まらない分はスクロール）。"""
+        view.setMinimumHeight(min_height)
+        view.setMaximumHeight(QWIDGETSIZE_MAX)
+        self._layout.setStretchFactor(view, 1)
+
+    def _enter_free_size(self) -> None:
+        """内容に合わせた大きさの固定をやめ、端のドラッグで大きさを変えられるようにする。"""
+        if self._free_size:
+            return
+        self._free_size = True
+        for view, min_height in (
+            (self._explain_view, EXPLAIN_MIN_HEIGHT),
+            (self._markdown_view, EXPLAIN_MIN_HEIGHT),
+            (self._command_edit, COMMAND_MIN_HEIGHT),
+        ):
+            if view is not None:
+                self._free_view(view, min_height)
+        if any(v is not None for v in (self._explain_view, self._markdown_view, self._command_edit)):
+            # 余った高さは本文の欄に回す（伸縮用の stretch は伸ばさない）
+            self._layout.setStretch(self._layout.indexOf(self._spacer), 0)
+        self.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
+        self._update_free_minimum()
+
+    def _min_free_width(self) -> int:
+        self._layout.activate()
+        return max(MIN_WIDTH, self._layout.totalMinimumSize().width())
+
+    def _min_free_height(self, width: int) -> int:
+        """幅 width のときに、折り返した文字や各欄の最小の高さが収まる高さ。"""
+        layout = self._layout
+        return max(HEIGHT, layout.totalMinimumSize().height(), layout.totalMinimumHeightForWidth(width))
+
+    def _update_free_minimum(self) -> None:
+        """自由な大きさのときの最小の大きさ。文字が大きくなって今の大きさに収まらなければ広げる。"""
+        width = max(self._min_free_width(), self.width())
+        height = self._min_free_height(width)
+        self.setMinimumSize(self._min_free_width(), height)
+        if self.width() < width or self.height() < height:
+            self.resize(width, max(self.height(), height))
+
+    def _edges_at(self, pos) -> Qt.Edge:
+        """ウィンドウ内の位置 pos が、どの端（辺・角）にあたるか。端でなければ空。"""
+        edges = Qt.Edge(0)
+        if pos.x() < RESIZE_MARGIN:
+            edges |= Qt.LeftEdge
+        elif pos.x() >= self.width() - RESIZE_MARGIN:
+            edges |= Qt.RightEdge
+        if pos.y() < RESIZE_MARGIN:
+            edges |= Qt.TopEdge
+        elif pos.y() >= self.height() - RESIZE_MARGIN:
+            edges |= Qt.BottomEdge
+        return edges
+
+    @staticmethod
+    def _cursor_for(edges) -> Qt.CursorShape | None:
+        horizontal = bool(edges & (Qt.LeftEdge | Qt.RightEdge))
+        vertical = bool(edges & (Qt.TopEdge | Qt.BottomEdge))
+        if horizontal and vertical:
+            top_left = bool(edges & Qt.LeftEdge) == bool(edges & Qt.TopEdge)
+            return Qt.SizeFDiagCursor if top_left else Qt.SizeBDiagCursor
+        if horizontal:
+            return Qt.SizeHorCursor
+        if vertical:
+            return Qt.SizeVerCursor
+        return None
+
+    def _press(self, global_pos, local_pos=None) -> None:
+        """マウスのボタンが押された。端ならサイズ変更、それ以外はクリックか（浮いていれば）移動の始まり。"""
+        if self._closing:
+            return
+        edges = self._edges_at(local_pos) if local_pos is not None else Qt.Edge(0)
+        if edges:
+            self._drag = ("resize", edges, global_pos, self.geometry(), False)
+        else:
+            self._drag = ("click", global_pos, self.pos())
+
+    def _drag_to(self, global_pos) -> None:
+        """ボタンを押したままマウスが動いた。"""
+        drag = self._drag
+        if drag is None or self._closing:
+            return
+        if drag[0] == "resize":
+            _kind, edges, start, geometry, started = drag
+            if not started:
+                self._begin_resize()
+                self._drag = ("resize", edges, start, geometry, True)
+            self._resize_from(edges, global_pos - start, geometry)
+            return
+        if drag[0] == "cancelled":
+            return
+        start, origin = drag[1], drag[2]
+        moved = global_pos - start
+        if drag[0] == "click" and moved.manhattanLength() < QApplication.startDragDistance():
+            return
+        if not self._floating:
+            # 列に並んでいるカードは本体のドラッグでは動かさない（クリックとしても扱わない）
+            self._drag = ("cancelled",)
+            return
+        self._drag = ("move", start, origin)
+        self.move(origin + moved)
+
+    def _release(self) -> None:
+        """ボタンが離された。サイズを変えたなら列から外し、動かしていなければクリックとして扱う。"""
+        drag, self._drag = self._drag, None
+        if drag is None or self._closing:
+            return
+        if drag[0] == "resize":
+            if drag[4]:
+                self._detach()
+            return
+        if drag[0] == "click":
             self._close_by_body_click()
-            return True
+
+    def _begin_resize(self) -> None:
+        if self._move_anim is not None:
+            self._move_anim.stop()
+        self._enter_free_size()
+
+    def _resize_from(self, edges, delta, start: QRect) -> None:
+        """押した時点の大きさ start から、つかんだ端を delta だけ動かした大きさにする（画面の中に収める）。"""
+        rect = QRect(start)
+        screen = self.screen() or _target_screen()
+        area = screen.availableGeometry() if screen else QRect(-100_000, -100_000, 200_000, 200_000)
+        min_width = self._min_free_width()
+        if edges & Qt.LeftEdge:
+            rect.setLeft(max(area.left(), min(start.left() + delta.x(), start.right() - min_width + 1)))
+        if edges & Qt.RightEdge:
+            rect.setRight(min(area.right(), max(start.right() + delta.x(), start.left() + min_width - 1)))
+        # 幅を狭めると文字の折り返しが増えるので、高さの下限は新しい幅で測る
+        min_height = self._min_free_height(rect.width())
+        if edges & Qt.TopEdge:
+            rect.setTop(max(area.top(), min(start.top() + delta.y(), start.bottom() - min_height + 1)))
+        if edges & Qt.BottomEdge:
+            rect.setBottom(min(area.bottom(), max(start.bottom() + delta.y(), start.top() + min_height - 1)))
+        if rect.height() < min_height:  # つかんでいない辺の側で足りなければ、その分は伸ばす
+            rect.setHeight(min_height)
+        self.setMinimumSize(min_width, min_height)
+        self.setGeometry(rect)
+
+    def _detach(self) -> None:
+        """列から外して浮かせる。状態ファイルから自分を消すと、ほかの通知はポーリングで詰めて並び直す。"""
+        if self._floating:
+            return
+        self._floating = True
+        self._slot.release()
+        self._stack_pids = self._slot.pids()
+        self.raise_()
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 (Qt override)
+        kind = event.type()
+        if kind == QEvent.Wheel:
+            if event.modifiers() & Qt.ControlModifier and self._owns(watched):
+                self._zoom_by_wheel(event.angleDelta().y() or event.angleDelta().x())
+                return True
+            return False
+        # コマンド欄・本文欄のクリックは、本体のクリック（浮いていれば移動）として扱う
+        if watched in self._body_viewports():
+            if kind == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
+                self._press(event.globalPosition().toPoint())
+                return True
+            if kind == QEvent.MouseMove and self._drag is not None:
+                self._drag_to(event.globalPosition().toPoint())
+                return True
+            if kind == QEvent.MouseButtonRelease and event.button() == Qt.LeftButton:
+                self._release()
+                return True
         return super().eventFilter(watched, event)
+
+    def _body_viewports(self) -> tuple:
+        return tuple(v.viewport() for v in (self._command_edit, self._markdown_view) if v is not None)
+
+    def _owns(self, watched) -> bool:
+        return isinstance(watched, QWidget) and (watched is self or self.isAncestorOf(watched))
+
+    # --- 文字の大きさ
+
+    def _zoom_by_wheel(self, delta: int) -> None:
+        self._wheel_delta += delta
+        steps = int(self._wheel_delta / WHEEL_STEP)
+        if not steps:
+            return
+        self._wheel_delta -= steps * WHEEL_STEP
+        self.set_font_scale(self._font_scale + steps * FONT_SCALE_STEP)
+
+    def set_font_scale(self, scale: float) -> None:
+        """このカードの文字の大きさを変える（設定には保存しない）。"""
+        scale = round(min(FONT_SCALE_MAX, max(FONT_SCALE_MIN, scale)), 2)
+        if scale == self._font_scale:
+            return
+        self._font_scale = scale
+        self._apply_theme()  # スタイルシートの文字サイズと、Markdown の書式を当て直す
+        self._fit_title_buttons()
+        self._refit()
 
     def update_stack_position(self, animate: bool) -> tuple[int, int] | None:
         """状態ファイルを読み直し、自分より新しい通知が変わっていれば表示位置を更新する。"""
+        if self._floating or self._drag is not None and self._drag[0] == "resize":
+            return None  # 浮いているカード・サイズを変えている最中のカードは動かさない
         heights = self._slot.heights_newest_to_self()
         if heights is None or heights == self._stack_heights:
             return None
@@ -1029,6 +1288,13 @@ class NotificationWindow(QWidget):
         # 回答待ちの Hook がタイムアウト等で先に終了したら、答えても無意味なので閉じる
         if self._actions and parent_exited(self._parent_pid):
             self._animate_close(activate=False, result="")
+            return
+        if self._floating:
+            # 新しい通知が出ると、その下に隠れることがある。列が変わったら最前面に戻す
+            pids = self._slot.pids()
+            if pids != self._stack_pids:
+                self._stack_pids = pids
+                self.raise_()
             return
         self.update_stack_position(animate=True)
 
@@ -1076,19 +1342,27 @@ class NotificationWindow(QWidget):
         self._highlight_lightness_t = random.random()
 
     def _init_gradient_params(self) -> None:
-        height = self.height()
-        jx1 = random.uniform(-POINT_JITTER_RATIO, POINT_JITTER_RATIO) * WIDTH
-        jy1 = random.uniform(-POINT_JITTER_RATIO, POINT_JITTER_RATIO) * height
-        jx2 = random.uniform(-POINT_JITTER_RATIO, POINT_JITTER_RATIO) * WIDTH
-        jy2 = random.uniform(-POINT_JITTER_RATIO, POINT_JITTER_RATIO) * height
-        self._gradient_start = QPointF(jx1, jy1)
-        self._gradient_end = QPointF(WIDTH + jx2, height + jy2)
+        # ずらす量は大きさに対する割合で持ち、大きさが変わっても同じ見た目のまま伸び縮みさせる
+        self._gradient_jitter = [random.uniform(-POINT_JITTER_RATIO, POINT_JITTER_RATIO) for _ in range(4)]
+        self._update_gradient_points()
+
+    def _update_gradient_points(self) -> None:
+        width, height = self.width(), self.height()
+        jx1, jy1, jx2, jy2 = self._gradient_jitter
+        self._gradient_start = QPointF(jx1 * width, jy1 * height)
+        self._gradient_end = QPointF(width + jx2 * width, height + jy2 * height)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().resizeEvent(event)
+        if hasattr(self, "_gradient_jitter"):
+            self._update_gradient_points()
 
     def _apply_theme(self, *_args) -> None:
         """現在の外観設定に合わせて配色を切り替える（表示中の切り替えにも呼ばれる）。"""
         theme = THEMES[_current_theme()]
+        sizes = {f"px_{k}": round(px * self._font_scale) for k, px in FONT_PX.items()}
         self.setStyleSheet(
-            STYLE_SHEET.format(**{k: v for k, v in theme.items() if isinstance(v, str)})
+            STYLE_SHEET.format(**{k: v for k, v in theme.items() if isinstance(v, str)}, **sizes)
         )
         self._base_color = QColor(theme["base"])
         self._border_color = theme["border"]
@@ -1139,11 +1413,37 @@ class NotificationWindow(QWidget):
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 (Qt override)
         super().mousePressEvent(event)
-        self._close_by_body_click()
+        if event.button() == Qt.LeftButton:
+            self._press(event.globalPosition().toPoint(), event.position().toPoint())
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().mouseMoveEvent(event)
+        if self._drag is not None:
+            self._drag_to(event.globalPosition().toPoint())
+            return
+        cursor = self._cursor_for(self._edges_at(event.position().toPoint()))
+        if cursor is None:
+            self.unsetCursor()
+        else:
+            self.setCursor(cursor)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().mouseReleaseEvent(event)
+        if event.button() == Qt.LeftButton:
+            self._release()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().leaveEvent(event)
+        if self._drag is None:
+            self.unsetCursor()
 
     def _close_by_body_click(self) -> None:
-        """本体クリックで閉じ、発火元アプリを前面化する。ボタン付きの通知は押し間違いで回答を逃さないよう閉じない。"""
-        if self._actions:
+        """本体クリックで閉じ、発火元アプリを前面化する。
+
+        ボタン付きの通知は押し間違いで回答を逃さないよう閉じない。列から外れて浮いているカードも、
+        読むために大きくしたものなので閉じない（✕で閉じる）。
+        """
+        if self._actions or self._floating:
             return
         self._animate_close(activate=True, result=RESULT_DISMISS)
 
