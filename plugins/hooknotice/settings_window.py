@@ -12,9 +12,11 @@ import sys
 
 from hooknotice_config import (
     DEFAULT_DELAY_SECONDS,
+    DEFAULT_FONT_SCALE,
     DEFAULT_READING_CPM,
     DEFAULT_WIDTH,
     DELAY_RANGE,
+    FONT_SCALE_RANGE,
     LANGUAGES,
     LINE_LIMIT_RANGE,
     READING_CPM_RANGE,
@@ -155,10 +157,21 @@ class SettingsWindow(QWidget):
         self._width.setSuffix(" px")
         self._width.setValue(config.width)
         self._width.valueChanged.connect(self._update_line_limit)
-        width_row = QHBoxLayout()  # 列が広がっても入力欄は伸ばさない
-        width_row.addWidget(self._width)
-        width_row.addStretch(1)
-        form.addRow(tr("settings.width", default=DEFAULT_WIDTH), width_row)
+        width_column = QVBoxLayout()  # 列が広がっても入力欄は伸ばさない
+        width_column.addWidget(self._width, 0, Qt.AlignLeft)
+        width_column.addWidget(_hint_label(tr("settings.width_hint")))
+        form.addRow(tr("settings.width", default=DEFAULT_WIDTH), width_column)
+
+        self._font_scale = QSpinBox()
+        self._font_scale.setRange(*FONT_SCALE_RANGE)
+        self._font_scale.setSingleStep(10)
+        self._font_scale.setSuffix(" %")
+        self._font_scale.setValue(config.font_scale)
+        self._font_scale.valueChanged.connect(self._update_line_limit)
+        font_column = QVBoxLayout()
+        font_column.addWidget(self._font_scale, 0, Qt.AlignLeft)
+        font_column.addWidget(_hint_label(tr("settings.font_scale_hint")))
+        form.addRow(tr("settings.font_scale", default=f"{DEFAULT_FONT_SCALE}%"), font_column)
 
         self._auto_limit = QCheckBox(tr("settings.auto_limit"))
         self._line_limit = QSpinBox()
@@ -352,13 +365,14 @@ class SettingsWindow(QWidget):
         auto = self._auto_limit.isChecked()
         self._line_limit.setEnabled(not auto)
         if auto:
-            self._line_limit.setValue(auto_line_limit(self._width.value()))
+            self._line_limit.setValue(auto_line_limit(self._width.value(), self._font_scale.value()))
 
     def _values(self) -> dict:
         return {
             "language": self._language.currentData(),
             "screen": self._screen.currentData(),
             "width": self._width.value(),
+            "font_scale": self._font_scale.value(),
             "command_line_limit": None if self._auto_limit.isChecked() else self._line_limit.value(),
             "delay_seconds": self._delay.value(),
             "delay_mode": "reading" if self._delay_reading.isChecked() else "fixed",

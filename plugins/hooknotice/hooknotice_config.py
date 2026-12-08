@@ -19,6 +19,8 @@ CONFIG_PATH = os.path.join(plugin_data_dir() or os.path.dirname(os.path.abspath(
 
 DEFAULT_WIDTH = 600
 WIDTH_RANGE = (280, 800)
+DEFAULT_FONT_SCALE = 100  # 文字の大きさ（%）。各欄の既定の文字サイズに掛ける
+FONT_SCALE_RANGE = (80, 200)
 LINE_LIMIT_RANGE = (20, 200)
 DEFAULT_DELAY_SECONDS = 6  # 通知を出すまでの待ち時間（Claude Code の permission_prompt と同じ約6秒）
 DELAY_RANGE = (0, 60)
@@ -82,6 +84,7 @@ NOTIFY_DEFAULTS = {scene.key: scene.default for scene in SCENES}
 class Config:
     width: int  # 通知カードの横幅（px）
     command_line_limit: int  # 長いコマンドを改行する文字数
+    font_scale: int = DEFAULT_FONT_SCALE  # 文字の大きさ（%）
     notify: dict = field(default_factory=lambda: dict(NOTIFY_DEFAULTS))  # 場面ごとのオン/オフ
     delay_seconds: int = DEFAULT_DELAY_SECONDS  # この秒数放置されたら通知を出す（0 ですぐ）
     delay_mode: str = "fixed"  # DELAY_MODES のどれか
@@ -117,9 +120,14 @@ class Config:
         return self.notify.get(key, True)
 
 
-def auto_line_limit(width: int) -> int:
-    """カード幅から、コマンド欄で折り返さずに収まる文字数（少し余裕を残す）を求める。340px → 44、600px → 83。"""
-    return int((width - COMMAND_NON_TEXT_PX) // COMMAND_CHAR_WIDTH_PX) - 2
+def auto_line_limit(width: int, font_scale: int = DEFAULT_FONT_SCALE) -> int:
+    """カード幅と文字の大きさ（%）から、コマンド欄で折り返さずに収まる文字数（少し余裕を残す）を求める。
+
+    100% で 340px → 44、600px → 83。150% の 600px → 55。結果は LINE_LIMIT_RANGE に収める。
+    """
+    char_width = COMMAND_CHAR_WIDTH_PX * font_scale / 100
+    limit = int((width - COMMAND_NON_TEXT_PX) // char_width) - 2
+    return max(LINE_LIMIT_RANGE[0], min(LINE_LIMIT_RANGE[1], limit))
 
 
 def _int_in_range(value, value_range: tuple[int, int]) -> int | None:
@@ -143,9 +151,10 @@ def load_config(path: str = CONFIG_PATH) -> Config:
     data = _read_json(path)
 
     width = _int_in_range(data.get("width"), WIDTH_RANGE) or DEFAULT_WIDTH
+    font_scale = _int_in_range(data.get("font_scale"), FONT_SCALE_RANGE) or DEFAULT_FONT_SCALE
     line_limit = _int_in_range(data.get("command_line_limit"), LINE_LIMIT_RANGE)
-    if line_limit is None:  # null・未指定・不正な値は幅から自動計算
-        line_limit = auto_line_limit(width)
+    if line_limit is None:  # null・未指定・不正な値は幅と文字の大きさから自動計算
+        line_limit = auto_line_limit(width, font_scale)
     notify = dict(NOTIFY_DEFAULTS)
     raw_notify = data.get("notify")
     if isinstance(raw_notify, dict):
@@ -156,6 +165,7 @@ def load_config(path: str = CONFIG_PATH) -> Config:
     return Config(
         width=width,
         command_line_limit=line_limit,
+        font_scale=font_scale,
         notify=notify,
         delay_seconds=_int_in_range(data.get("delay_seconds"), DELAY_RANGE)
         if _int_in_range(data.get("delay_seconds"), DELAY_RANGE) is not None else DEFAULT_DELAY_SECONDS,
