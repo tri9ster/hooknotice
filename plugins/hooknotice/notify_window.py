@@ -101,7 +101,7 @@ RESIZE_MARGIN = 6  # ウィンドウの端からこの距離（px）までを、
 MIN_WIDTH = 280  # サイズを変えるときの最小の幅（設定の width の下限と同じ）
 COMMAND_MIN_HEIGHT = 40  # 画面に収まらないとき・自由な大きさのとき、コマンド欄はこの高さまで縮める
 TITLE_BUTTON_PX = 20  # タイトル行のボタン（拡大・🔕・⚙・✕）の一辺。文字の大きさに合わせて伸ばす
-EXPAND_ICON_RATIO = 0.7  # 拡大ボタンのアイコンの、ボタンの一辺に対する大きさ
+EXPAND_ICON_RATIO = 0.7  # 拡大ボタン・🔕 ボタンのアイコンの、ボタンの一辺に対する大きさ
 EXPAND_SCALE = CONFIG.expand_scale / 100  # 拡大ボタンで大きくする倍率（config.json の expand_scale、既定 130%）
 
 # 文字の大きさ。設定の font_scale（%）が既定で、カード上の ⌘＋ホイール（Windows は Ctrl＋ホイール）でそのカードだけ変える
@@ -117,6 +117,7 @@ FONT_PX = {
     "explain": 11,
     "input": 12,
     "button": 14,
+    "title_glyph": 20,  # タイトル行の ⚙・✕。文字のボタンは小さく見えるので、ほかのボタン（button）より大きくする
     "action": 12,
 }
 
@@ -235,6 +236,9 @@ STYLE_SHEET = """
         background: transparent;
         border: none;
         font-size: {px_button}px;
+    }}
+    QPushButton#settings, QPushButton#close {{
+        font-size: {px_title_glyph}px;
     }}
     QPushButton:hover {{
         color: {close_hover};
@@ -477,6 +481,39 @@ def _expand_icon(color: QColor, side: int, dpr: float) -> QIcon:
     return QIcon(pixmap)
 
 
+def _mute_icon(color: QColor, side: int, dpr: float) -> QIcon:
+    """🔕 ボタンのアイコン（斜線の入ったベル）を1色で描く。絵文字は macOS でカラー表示になるため、⚙・✕ と色をそろえて描く。"""
+    side = max(side, 8)
+    pixmap = QPixmap(round(side * dpr), round(side * dpr))
+    pixmap.setDevicePixelRatio(dpr)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    u = side / 16  # 16 マスの方眼で形を決める
+    bell = QPainterPath()
+    bell.moveTo(8 * u, 1.5 * u)
+    bell.cubicTo(11.5 * u, 1.5 * u, 12.5 * u, 4.5 * u, 12.5 * u, 7.5 * u)  # 右肩
+    bell.lineTo(12.5 * u, 10 * u)
+    bell.lineTo(14.5 * u, 12.5 * u)  # 右のすそ
+    bell.lineTo(1.5 * u, 12.5 * u)
+    bell.lineTo(3.5 * u, 10 * u)  # 左のすそ
+    bell.lineTo(3.5 * u, 7.5 * u)
+    bell.cubicTo(3.5 * u, 4.5 * u, 4.5 * u, 1.5 * u, 8 * u, 1.5 * u)  # 左肩
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(color)
+    painter.drawPath(bell)
+    painter.drawEllipse(QPointF(8 * u, 14 * u), 1.6 * u, 1.6 * u)  # 舌（下の玉）
+    # 斜線: まわりを透明に抜いてから線を引き、ベルと重なっても線が見えるようにする
+    painter.setCompositionMode(QPainter.CompositionMode_Clear)
+    painter.setPen(QPen(Qt.transparent, 3.6 * u, Qt.SolidLine, Qt.RoundCap))
+    painter.drawLine(QPointF(2 * u, 1 * u), QPointF(15 * u, 15 * u))
+    painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
+    painter.setPen(QPen(color, 1.6 * u, Qt.SolidLine, Qt.RoundCap))
+    painter.drawLine(QPointF(2 * u, 1 * u), QPointF(15 * u, 15 * u))
+    painter.end()
+    return QIcon(pixmap)
+
+
 SETTINGS_WINDOW_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings_window.py")
 
 
@@ -585,9 +622,11 @@ class NotificationWindow(QWidget):
         self._expand_button.setToolTip(tr("window.expand_tooltip"))
         self._expand_button.clicked.connect(self._expand_and_detach)
         settings_button = QPushButton("⚙")
+        settings_button.setObjectName("settings")
         settings_button.setToolTip(tr("window.settings_tooltip"))
         settings_button.clicked.connect(_open_settings)
         close_button = QPushButton("✕")
+        close_button.setObjectName("close")
         close_button.clicked.connect(
             lambda: self._animate_close(activate=False, result=RESULT_DISMISS)
         )
@@ -596,7 +635,7 @@ class NotificationWindow(QWidget):
         top_row.addWidget(title_label)
         top_row.addStretch(1)
         if scene:
-            self._mute_button = QPushButton("🔕")
+            self._mute_button = QPushButton()  # アイコンは _update_title_icons で描く（白黒の 🔕）
             self._mute_button.setToolTip(tr("window.mute_tooltip"))
             self._mute_button.clicked.connect(self._confirm_mute)
             top_row.addWidget(self._mute_button)
@@ -1114,16 +1153,20 @@ class NotificationWindow(QWidget):
         side = round(TITLE_BUTTON_PX * self._font_scale)
         for button in self._title_buttons:
             button.setFixedSize(side, side)
-        self._update_expand_icon()
+        self._update_title_icons()
 
-    def _update_expand_icon(self) -> None:
-        """拡大ボタンのアイコンを、今の配色（⚙・✕ と同じ色）とボタンの大きさで描き直す。"""
-        button = getattr(self, "_expand_button", None)
-        if button is None:
-            return
+    def _update_title_icons(self) -> None:
+        """拡大ボタンと 🔕 ボタンのアイコンを、今の配色（⚙・✕ と同じ色）とボタンの大きさで描き直す。"""
+        color = QColor(THEMES[_current_theme()]["close"])
         side = round(TITLE_BUTTON_PX * self._font_scale * EXPAND_ICON_RATIO)
-        button.setIcon(_expand_icon(QColor(THEMES[_current_theme()]["close"]), side, self.devicePixelRatioF()))
-        button.setIconSize(QSize(side, side))
+        for button, draw in (
+            (getattr(self, "_expand_button", None), _expand_icon),
+            (getattr(self, "_mute_button", None), _mute_icon),
+        ):
+            if button is None:
+                continue
+            button.setIcon(draw(color, side, self.devicePixelRatioF()))
+            button.setIconSize(QSize(side, side))
 
     # --- 自由な大きさ（端のドラッグ）と、列から外れたカード
 
@@ -1460,7 +1503,7 @@ class NotificationWindow(QWidget):
             self._set_markdown(self._explain_view, self._explain_markdown)
         if self._markdown_view is not None:
             self._set_markdown(self._markdown_view, self._markdown)
-        self._update_expand_icon()
+        self._update_title_icons()
         self.update()
 
     def _advance_animation(self) -> None:

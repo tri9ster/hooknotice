@@ -315,7 +315,8 @@ notify_window.py（PySide6・使い捨てプロセス）
 ## 5. `notify_window.py` の仕様
 
 - 引数 `--title` / `--body` / `--description` / `--command` / `--bundle-id` / `--actions` / `--explain-input` / `--markdown` / `--plan-actions` / `--questions` / `--parent-pid` / `--scene`。
-- `--scene`: 設定の `notify` のキー（`hook_notify.scene_key`）。あればタイトル行の ⚙ の左に 🔕 を出す。押すと
+- `--scene`: 設定の `notify` のキー（`hook_notify.scene_key`）。あればタイトル行の ⚙ の左に 🔕 を出す（絵文字ではなく、
+  斜線入りのベルを `_mute_icon` で ⚙・✕ と同じ色の1色で描く）。押すと
   `QMessageBox`（親なし・最前面）で「「<`scene.<key>.label`>」の通知をオフにしますか？」と確認し、OK なら
   `save_config({"notify": {<key>: false}})` で設定を書き換える（一覧に無いキーは、キーをそのまま表示する）。
   保存後、`--actions` の無い通知は閉じ、`--actions` 付きの通知は 🔕 だけを消して残す（今回の分はそのまま答えられる）。
@@ -384,7 +385,7 @@ notify_window.py（PySide6・使い捨てプロセス）
   列が変わったら（新しい通知が出た・ほかの通知が閉じた）`raise_()` で最前面に戻す。`--actions` の通知は、浮いたあとも
   起動元の Hook が終了したら閉じる。解説を表示しても大きさは変えない（解説欄をスクロールさせる）。
 - 文字の大きさ: 各欄の文字サイズ（`FONT_PX`。タイトル 13px・本文 11px・説明 12px・コマンド 11px・解説 11px・入力欄 12px・
-  ボタン 12〜14px）に倍率を掛けて `STYLE_SHEET` に差し込む。Markdown の見出し・コード、タイトル行のボタン（20px 四方）も同じ倍率。
+  ボタン 12〜14px、タイトル行の ⚙・✕ は 20px）に倍率を掛けて `STYLE_SHEET` に差し込む。Markdown の見出し・コード、タイトル行のボタン（20px 四方）も同じ倍率。
   倍率の既定は設定の `font_scale`。通知の上で ⌘＋ホイール（Windows は Ctrl＋ホイール。Qt では `ControlModifier`）を回すと、
   1目盛り（`angleDelta` 120）ごとに 10% ずつ、80〜200% の範囲でその通知だけ変わる（設定には保存しない）。入力欄やコマンド欄の上でも
   同じ（`QApplication` に入れたイベントフィルタで先に受け取る）。列に並んでいる通知は高さを測り直して `update_height` し、
@@ -461,6 +462,8 @@ Hook のプロセスには `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` が環境
     はみ出さない。浮いたらボタンは隠れる（5章）。
   - 設定 `expand_scale`（既定 130%、110〜300%。設定画面の「表示」タブ）を追加した（4章）。
   - 依存の PySide6-Essentials を 6.12.1 に上げた（次の起動時に venv の更新確認が出る）。
+  - 🔕 ボタンを、カラーの絵文字から1色（⚙・✕ と同じ色）で描いたアイコンに変えた（5章）。
+  - ⚙・✕ の文字を 14px から 20px にした。ボタンの枠（20px 四方）は変えない（5章）。
 - **理由**: 端を正確につかんでドラッグしなくても、ボタン1つで大きくして読めるようにするため。
 
 ### 2026-12-07: 通知の大きさを変えられるようにし、文字の大きさを設定できるようにする（0.1.10）
