@@ -12,10 +12,12 @@ import sys
 
 from hooknotice_config import (
     DEFAULT_DELAY_SECONDS,
+    DEFAULT_EXPAND_SCALE,
     DEFAULT_FONT_SCALE,
     DEFAULT_READING_CPM,
     DEFAULT_WIDTH,
     DELAY_RANGE,
+    EXPAND_SCALE_RANGE,
     FONT_SCALE_RANGE,
     LANGUAGES,
     LINE_LIMIT_RANGE,
@@ -172,6 +174,16 @@ class SettingsWindow(QWidget):
         font_column.addWidget(self._font_scale, 0, Qt.AlignLeft)
         font_column.addWidget(_hint_label(tr("settings.font_scale_hint")))
         form.addRow(tr("settings.font_scale", default=f"{DEFAULT_FONT_SCALE}%"), font_column)
+
+        self._expand_scale = QSpinBox()
+        self._expand_scale.setRange(*EXPAND_SCALE_RANGE)
+        self._expand_scale.setSingleStep(10)
+        self._expand_scale.setSuffix(" %")
+        self._expand_scale.setValue(config.expand_scale)
+        expand_column = QVBoxLayout()
+        expand_column.addWidget(self._expand_scale, 0, Qt.AlignLeft)
+        expand_column.addWidget(_hint_label(tr("settings.expand_scale_hint")))
+        form.addRow(tr("settings.expand_scale", default=f"{DEFAULT_EXPAND_SCALE}%"), expand_column)
 
         self._auto_limit = QCheckBox(tr("settings.auto_limit"))
         self._line_limit = QSpinBox()
@@ -373,6 +385,7 @@ class SettingsWindow(QWidget):
             "screen": self._screen.currentData(),
             "width": self._width.value(),
             "font_scale": self._font_scale.value(),
+            "expand_scale": self._expand_scale.value(),
             "command_line_limit": None if self._auto_limit.isChecked() else self._line_limit.value(),
             "delay_seconds": self._delay.value(),
             "delay_mode": "reading" if self._delay_reading.isChecked() else "fixed",
