@@ -111,6 +111,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "window.multi_select": "（複数選択可）",
         "window.settings_tooltip": "通知の設定",
         "window.mute_tooltip": "この種類の通知をオフにする",
+        "window.expand_tooltip": "大きくして独立したウィンドウにする",
         "window.mute_title": "通知をオフにする",
         "window.mute_confirm": "「{scene}」の通知をオフにしますか？",
         "window.mute_hint": "次の通知から出なくなります。設定画面（⚙）の「通知する場面」でオンに戻せます。",
@@ -180,6 +181,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "settings.font_scale": "文字の大きさ（既定 {default}）",
         "settings.font_scale_hint": "次の通知から反映。通知の上で ⌘＋ホイール（Windows は Ctrl＋ホイール）を回すと、"
                                     "その通知だけ変えられる",
+        "settings.expand_scale": "拡大ボタンの倍率（既定 {default}）",
+        "settings.expand_scale_hint": "通知のタイトルの左にあるボタンを押したときの大きさ。押すと独立したウィンドウになる。"
+                                      "次の通知から反映",
         "settings.auto_limit": "幅と文字の大きさに合わせて自動",
         "settings.chars_suffix": " 文字",
         "settings.line_limit": "長いコマンドを改行する文字数",
@@ -327,6 +331,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "window.multi_select": " (select all that apply)",
         "window.settings_tooltip": "Notification settings",
         "window.mute_tooltip": "Turn off this kind of notification",
+        "window.expand_tooltip": "Enlarge and detach this notification",
         "window.mute_title": "Turn off notifications",
         "window.mute_confirm": "Turn off \"{scene}\" notifications?",
         "window.mute_hint": "They stop from the next notification. You can turn them back on under "
@@ -394,6 +399,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "settings.font_scale": "Text size (default {default})",
         "settings.font_scale_hint": "Applies from the next notification. ⌘ + scroll wheel (Ctrl + scroll wheel on "
                                     "Windows) over a notification changes that notification only",
+        "settings.expand_scale": "Enlarge button scale (default {default})",
+        "settings.expand_scale_hint": "Size after pressing the button to the left of a notification's title. The "
+                                      "notification then becomes a separate window. Applies from the next notification",
         "settings.auto_limit": "Fit to width and text size",
         "settings.chars_suffix": " chars",
         "settings.line_limit": "Wrap long commands at",

@@ -21,6 +21,8 @@ DEFAULT_WIDTH = 600
 WIDTH_RANGE = (280, 800)
 DEFAULT_FONT_SCALE = 100  # 文字の大きさ（%）。各欄の既定の文字サイズに掛ける
 FONT_SCALE_RANGE = (80, 200)
+DEFAULT_EXPAND_SCALE = 130  # 通知の拡大ボタンで大きくする倍率（%）
+EXPAND_SCALE_RANGE = (110, 300)
 LINE_LIMIT_RANGE = (20, 200)
 DEFAULT_DELAY_SECONDS = 6  # 通知を出すまでの待ち時間（Claude Code の permission_prompt と同じ約6秒）
 DELAY_RANGE = (0, 60)
@@ -85,6 +87,7 @@ class Config:
     width: int  # 通知カードの横幅（px）
     command_line_limit: int  # 長いコマンドを改行する文字数
     font_scale: int = DEFAULT_FONT_SCALE  # 文字の大きさ（%）
+    expand_scale: int = DEFAULT_EXPAND_SCALE  # 拡大ボタンで大きくする倍率（%）
     notify: dict = field(default_factory=lambda: dict(NOTIFY_DEFAULTS))  # 場面ごとのオン/オフ
     delay_seconds: int = DEFAULT_DELAY_SECONDS  # この秒数放置されたら通知を出す（0 ですぐ）
     delay_mode: str = "fixed"  # DELAY_MODES のどれか
@@ -166,6 +169,7 @@ def load_config(path: str = CONFIG_PATH) -> Config:
         width=width,
         command_line_limit=line_limit,
         font_scale=font_scale,
+        expand_scale=_int_in_range(data.get("expand_scale"), EXPAND_SCALE_RANGE) or DEFAULT_EXPAND_SCALE,
         notify=notify,
         delay_seconds=_int_in_range(data.get("delay_seconds"), DELAY_RANGE)
         if _int_in_range(data.get("delay_seconds"), DELAY_RANGE) is not None else DEFAULT_DELAY_SECONDS,

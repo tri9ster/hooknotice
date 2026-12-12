@@ -34,6 +34,7 @@ from PySide6.QtCore import (
     QEasingCurve,
     QPoint,
     QPointF,
+    QSize,
     QProcess,
     QProcessEnvironment,
     QPropertyAnimation,
@@ -46,10 +47,13 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QBrush,
     QColor,
+    QIcon,
     QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
+    QPixmap,
+    QPolygonF,
     QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
@@ -96,7 +100,9 @@ INPUT_LINES = 3  # 入力欄の高さ（行数）。それより長い入力は�
 RESIZE_MARGIN = 6  # ウィンドウの端からこの距離（px）までを、サイズを変える「端」とみなす
 MIN_WIDTH = 280  # サイズを変えるときの最小の幅（設定の width の下限と同じ）
 COMMAND_MIN_HEIGHT = 40  # 画面に収まらないとき・自由な大きさのとき、コマンド欄はこの高さまで縮める
-TITLE_BUTTON_PX = 20  # タイトル行のボタン（🔕・⚙・✕）の一辺。文字の大きさに合わせて伸ばす
+TITLE_BUTTON_PX = 20  # タイトル行のボタン（拡大・🔕・⚙・✕）の一辺。文字の大きさに合わせて伸ばす
+EXPAND_ICON_RATIO = 0.7  # 拡大ボタン・🔕 ボタンのアイコンの、ボタンの一辺に対する大きさ
+EXPAND_SCALE = CONFIG.expand_scale / 100  # 拡大ボタンで大きくする倍率（config.json の expand_scale、既定 130%）
 
 # 文字の大きさ。設定の font_scale（%）が既定で、カード上の ⌘＋ホイール（Windows は Ctrl＋ホイール）でそのカードだけ変える
 FONT_SCALE_MIN, FONT_SCALE_MAX = 0.8, 2.0
@@ -111,6 +117,7 @@ FONT_PX = {
     "explain": 11,
     "input": 12,
     "button": 14,
+    "title_glyph": 20,  # タイトル行の ⚙・✕。文字のボタンは小さく見えるので、ほかのボタン（button）より大きくする
     "action": 12,
 }
 
@@ -229,6 +236,9 @@ STYLE_SHEET = """
         background: transparent;
         border: none;
         font-size: {px_button}px;
+    }}
+    QPushButton#settings, QPushButton#close {{
+        font-size: {px_title_glyph}px;
     }}
     QPushButton:hover {{
         color: {close_hover};
@@ -427,6 +437,83 @@ def _stack_position(heights: list[int], geometry) -> tuple[int, int]:
     return x, y
 
 
+def _expanded_rect(geometry: QRect, scale: float, area: QRect) -> QRect:
+    """拡大ボタンで大きくしたときの位置と大きさ。
+
+    幅・高さを scale 倍にし、右下の角を固定して左上へ広げる（列は画面の右下から積んでいるため）。
+    画面（area。メニューバーなどを除いた範囲）より大きくはせず、上端・左端が画面からはみ出すなら内側へずらす。
+    """
+    width = min(round(geometry.width() * scale), area.width())
+    height = min(round(geometry.height() * scale), area.height())
+    right = min(geometry.right(), area.right())
+    bottom = min(geometry.bottom(), area.bottom())
+    left = max(area.left(), right - width + 1)
+    top = max(area.top(), bottom - height + 1)
+    return QRect(left, top, width, height)
+
+
+def _expand_icon(color: QColor, side: int, dpr: float) -> QIcon:
+    """拡大ボタンのアイコン（中心から四隅へ向かう矢印4本）を描く。画像を同梱せず、配色と大きさに合わせて描き直す。"""
+    side = max(side, 8)
+    pixmap = QPixmap(round(side * dpr), round(side * dpr))  # Retina でもぼやけないよう、実際の画素数で描く
+    pixmap.setDevicePixelRatio(dpr)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(QPen(color, side * 0.11, Qt.SolidLine, Qt.FlatCap))
+    head = side * 0.30  # 矢じり（直角二等辺三角形）の脚の長さ
+    gap = side * 0.06  # 中心の空き（軸の始まり）
+    center = side / 2
+    for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        tip = QPointF(center + dx * center, center + dy * center)  # 四隅（矢の先）
+        start = QPointF(center + dx * gap, center + dy * gap)
+        base = QPointF(tip.x() - dx * head * 0.5, tip.y() - dy * head * 0.5)  # 軸は矢じりの中ほどまで
+        painter.drawLine(start, base)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(color)
+        painter.drawPolygon(QPolygonF([
+            tip,
+            QPointF(tip.x() - dx * head, tip.y()),
+            QPointF(tip.x(), tip.y() - dy * head),
+        ]))
+        painter.setPen(QPen(color, side * 0.11, Qt.SolidLine, Qt.FlatCap))
+    painter.end()
+    return QIcon(pixmap)
+
+
+def _mute_icon(color: QColor, side: int, dpr: float) -> QIcon:
+    """🔕 ボタンのアイコン（斜線の入ったベル）を1色で描く。絵文字は macOS でカラー表示になるため、⚙・✕ と色をそろえて描く。"""
+    side = max(side, 8)
+    pixmap = QPixmap(round(side * dpr), round(side * dpr))
+    pixmap.setDevicePixelRatio(dpr)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    u = side / 16  # 16 マスの方眼で形を決める
+    bell = QPainterPath()
+    bell.moveTo(8 * u, 1.5 * u)
+    bell.cubicTo(11.5 * u, 1.5 * u, 12.5 * u, 4.5 * u, 12.5 * u, 7.5 * u)  # 右肩
+    bell.lineTo(12.5 * u, 10 * u)
+    bell.lineTo(14.5 * u, 12.5 * u)  # 右のすそ
+    bell.lineTo(1.5 * u, 12.5 * u)
+    bell.lineTo(3.5 * u, 10 * u)  # 左のすそ
+    bell.lineTo(3.5 * u, 7.5 * u)
+    bell.cubicTo(3.5 * u, 4.5 * u, 4.5 * u, 1.5 * u, 8 * u, 1.5 * u)  # 左肩
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(color)
+    painter.drawPath(bell)
+    painter.drawEllipse(QPointF(8 * u, 14 * u), 1.6 * u, 1.6 * u)  # 舌（下の玉）
+    # 斜線: まわりを透明に抜いてから線を引き、ベルと重なっても線が見えるようにする
+    painter.setCompositionMode(QPainter.CompositionMode_Clear)
+    painter.setPen(QPen(Qt.transparent, 3.6 * u, Qt.SolidLine, Qt.RoundCap))
+    painter.drawLine(QPointF(2 * u, 1 * u), QPointF(15 * u, 15 * u))
+    painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
+    painter.setPen(QPen(color, 1.6 * u, Qt.SolidLine, Qt.RoundCap))
+    painter.drawLine(QPointF(2 * u, 1 * u), QPointF(15 * u, 15 * u))
+    painter.end()
+    return QIcon(pixmap)
+
+
 SETTINGS_WINDOW_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings_window.py")
 
 
@@ -531,24 +618,31 @@ class NotificationWindow(QWidget):
         title_label = QLabel(title)
         title_label.setObjectName("title")
         title_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._expand_button = QPushButton()
+        self._expand_button.setToolTip(tr("window.expand_tooltip"))
+        self._expand_button.clicked.connect(self._expand_and_detach)
         settings_button = QPushButton("⚙")
+        settings_button.setObjectName("settings")
         settings_button.setToolTip(tr("window.settings_tooltip"))
         settings_button.clicked.connect(_open_settings)
         close_button = QPushButton("✕")
+        close_button.setObjectName("close")
         close_button.clicked.connect(
             lambda: self._animate_close(activate=False, result=RESULT_DISMISS)
         )
+        top_row.addWidget(self._expand_button)
+        top_row.addSpacing(4)
         top_row.addWidget(title_label)
         top_row.addStretch(1)
         if scene:
-            self._mute_button = QPushButton("🔕")
+            self._mute_button = QPushButton()  # アイコンは _update_title_icons で描く（白黒の 🔕）
             self._mute_button.setToolTip(tr("window.mute_tooltip"))
             self._mute_button.clicked.connect(self._confirm_mute)
             top_row.addWidget(self._mute_button)
             self._title_buttons.append(self._mute_button)
         top_row.addWidget(settings_button)
         top_row.addWidget(close_button)
-        self._title_buttons += [settings_button, close_button]
+        self._title_buttons += [self._expand_button, settings_button, close_button]
         self._fit_title_buttons()
         outer.addLayout(top_row)
 
@@ -1059,6 +1153,20 @@ class NotificationWindow(QWidget):
         side = round(TITLE_BUTTON_PX * self._font_scale)
         for button in self._title_buttons:
             button.setFixedSize(side, side)
+        self._update_title_icons()
+
+    def _update_title_icons(self) -> None:
+        """拡大ボタンと 🔕 ボタンのアイコンを、今の配色（⚙・✕ と同じ色）とボタンの大きさで描き直す。"""
+        color = QColor(THEMES[_current_theme()]["close"])
+        side = round(TITLE_BUTTON_PX * self._font_scale * EXPAND_ICON_RATIO)
+        for button, draw in (
+            (getattr(self, "_expand_button", None), _expand_icon),
+            (getattr(self, "_mute_button", None), _mute_icon),
+        ):
+            if button is None:
+                continue
+            button.setIcon(draw(color, side, self.devicePixelRatioF()))
+            button.setIconSize(QSize(side, side))
 
     # --- 自由な大きさ（端のドラッグ）と、列から外れたカード
 
@@ -1203,13 +1311,31 @@ class NotificationWindow(QWidget):
         self.setGeometry(rect)
 
     def _detach(self) -> None:
-        """列から外して浮かせる。状態ファイルから自分を消すと、ほかの通知はポーリングで詰めて並び直す。"""
+        """列から外して浮かせる。状態ファイルから自分を消すと、ほかの通知はポーリングで詰めて並び直す。
+
+        浮いたら拡大ボタンは隠す（端のドラッグで浮いた場合も。大きさはその後も端のドラッグで変えられる）。
+        """
         if self._floating:
             return
         self._floating = True
+        self._expand_button.hide()
         self._slot.release()
         self._stack_pids = self._slot.pids()
         self.raise_()
+
+    def _expand_and_detach(self) -> None:
+        """拡大ボタン: 大きさを設定の倍率にして（画面からはみ出さない範囲で）列から外して浮かせる。"""
+        if self._closing or self._floating:
+            return
+        start = self.geometry()
+        self._begin_resize()  # 内容に合わせた高さの固定をやめる（移動アニメーションも止める）
+        screen = self.screen() or _target_screen()
+        area = screen.availableGeometry() if screen else QRect(-100_000, -100_000, 200_000, 200_000)
+        rect = _expanded_rect(start, EXPAND_SCALE, area)
+        min_width = self._min_free_width()
+        self.setMinimumSize(min_width, self._min_free_height(max(rect.width(), min_width)))
+        self.setGeometry(rect)
+        self._detach()
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802 (Qt override)
         kind = event.type()
@@ -1377,6 +1503,7 @@ class NotificationWindow(QWidget):
             self._set_markdown(self._explain_view, self._explain_markdown)
         if self._markdown_view is not None:
             self._set_markdown(self._markdown_view, self._markdown)
+        self._update_title_icons()
         self.update()
 
     def _advance_animation(self) -> None:

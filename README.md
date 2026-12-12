@@ -31,6 +31,10 @@ The detailed specification, technical notes, the development log, and the record
   leaves the stack and floats on top, and the other notifications close up the gap.
   - Drag a floating notification by its title row or body to move it. Clicking its body does not close it; close it with ✕.
   - The new size is not remembered. The next notification uses the width from the settings window.
+- **Press the enlarge button (arrows pointing to the four corners) to the left of the title to make the notification
+  1.3 times larger; it then leaves the stack and floats in the same way.** It grows up and to the left from its bottom-right
+  corner and never goes past the top of the screen. The scale can be changed on the "Display" tab of the settings window
+  (110–300%). The button disappears once the notification floats (you can still resize it by dragging an edge).
 - **Text size** can be changed on the "Display" tab of the settings window (80–200%). **⌘ + scroll wheel**
   (Ctrl + scroll wheel on Windows) over a notification changes the text size of that notification only.
 - **Permission notifications have "Cancel" and "OK" buttons, so you can answer right there.**
@@ -187,7 +191,7 @@ The Windows support code is included but has not been tested on a real machine.
 
 - **Settings window**: press **⚙** at the top right of a notification, or type **`/hooknotice:settings`** in
   Claude Code. You can change the display language, turn each kind of notification on or off, and change the delay
-  before notifying, the sound, the notification width, the text size, the line length for long commands, the closing animation, and the display that shows notifications (when you
+  before notifying, the sound, the notification width, the text size, the enlarge button scale, the line length for long commands, the closing animation, and the display that shows notifications (when you
   have several).
   The items are split into three tabs: "When to notify", "Display", and "Sound".
   Press "Save" and the change applies from the next notification (no need to restart Claude Code). "Test
@@ -216,6 +220,7 @@ The Windows support code is included but has not been tested on a real machine.
     "language": "en",
     "width": 600,
     "font_scale": 100,
+    "expand_scale": 130,
     "command_line_limit": null,
     "notify": { "permission_prompt": false, "agent_completed": true }
   }
@@ -227,6 +232,7 @@ The Windows support code is included but has not been tested on a real machine.
   | `screen` | `""` | Display name | Display that shows notifications. Empty means the main display. Choosing it from the list in the settings window is the reliable way to get the name. If it is not found (for example, unplugged), the main display is used |
   | `width` | 600 | 280–800 (px) | Width of the notification card (a width you set by dragging an edge is not saved here) |
   | `font_scale` | 100 | 80–200 (%) | Text size. ⌘ + scroll wheel over a notification changes that notification only (not saved) |
+  | `expand_scale` | 130 | 110–300 (%) | Size after pressing the enlarge button to the left of a notification's title (limited to what fits on the screen) |
   | `command_line_limit` | `null` | 20–200 (chars) | Line length at which long commands are split. `null` calculates it from the width and text size (at 100%: 600px → 83 chars, 340px → 44 chars) |
   | `notify` | Table above | `true` / `false` per kind | Kinds not listed use their defaults |
   | `delay_seconds` | 6 | 0–60 (s) | Delay before notifying. Nothing is shown if you act during this time. 0 shows it at once. When `delay_mode` is `reading`, this is the minimum delay |
