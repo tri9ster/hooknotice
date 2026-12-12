@@ -671,7 +671,11 @@ def run_setup() -> int:
 def run_sync(uv: str) -> bool:
     """uv sync --frozen を実行し、出力を sync.log に残す。成功したら印ファイルを作って真を返す。"""
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}  # 呼び出し元の venv を使わせない
-    env.setdefault("UV_NATIVE_TLS", "1")  # OS の証明書ストアを使う（社内 CA で TLS を中継する環境向け。利用者の指定があれば優先）
+    # OS の証明書ストアを使う（社内 CA で TLS を中継する環境向け）。新しい uv の名前は UV_SYSTEM_CERTS で、
+    # UV_NATIVE_TLS は非推奨の旧名。古い uv のために両方渡す。利用者がどちらかを指定していれば、その指定に任せる
+    if "UV_SYSTEM_CERTS" not in env and "UV_NATIVE_TLS" not in env:
+        env["UV_SYSTEM_CERTS"] = "1"
+        env["UV_NATIVE_TLS"] = "1"
     existed = os.path.exists(VENV_DIR)
     if plugin_data_dir():
         env["UV_PROJECT_ENVIRONMENT"] = VENV_DIR  # venv は本体ではなく、更新しても残る DATA に作る

@@ -455,6 +455,13 @@ Hook のプロセスには `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` が環境
 
 ## 8. 変更履歴
 
+### 2026-12-12（2回目）: uv sync に UV_SYSTEM_CERTS も渡す（0.1.12）
+
+- **変更内容**: `uv sync --frozen` に、`UV_NATIVE_TLS=1` に加えて `UV_SYSTEM_CERTS=1` も渡す。利用者がどちらかを設定して
+  いれば、どちらも渡さずその設定に任せる。
+- **理由**: 新しい uv（0.12 系）で `UV_NATIVE_TLS` が非推奨になり、`UV_SYSTEM_CERTS` に名前が変わったため。古い名前が
+  無くなっても、社内 CA の環境で `uv sync` が失敗しないようにする。古い uv のために旧名も残す。
+
 ### 2026-12-12: 拡大ボタンで通知を大きくして浮かせる（0.1.11）
 
 - **変更内容**:
