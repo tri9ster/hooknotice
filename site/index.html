@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>hooknotice</title>
+    <meta name="description" content="A Claude Code plugin for macOS that shows a notification window when Claude Code needs your permission or an answer, and lets you answer right there.">
+    <link rel="alternate" hreflang="en" href="https://tri9ster.github.io/hooknotice/">
+    <link rel="alternate" hreflang="ja" href="https://tri9ster.github.io/hooknotice/ja/">
+    <link rel="alternate" hreflang="x-default" href="https://tri9ster.github.io/hooknotice/">
+    <!-- 画像ができたら有効にする: <link rel="icon" href="images/icon.png" type="image/png"> -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="topbar" aria-label="Language">
+            <span aria-current="page">English</span>
+            <a href="ja/" hreflang="ja" lang="ja">日本語</a>
+        </nav>
+
+        <header class="hero">
+            <!-- 差し替え: <img class="icon" src="images/icon.png" width="512" height="512" alt=""> -->
+            <div class="placeholder icon"><span>icon.png</span><span>512 × 512</span></div>
+            <h1>hooknotice</h1>
+            <p class="lead">Know when Claude Code is waiting for you, and answer right from the notification.</p>
+            <div class="actions">
+                <a class="button primary" href="#install">Install</a>
+                <a class="button" href="https://github.com/tri9ster/hooknotice">View on GitHub</a>
+            </div>
+            <p class="requirement">Claude Code plugin · macOS (Windows support is untested) · Free (MIT License)</p>
+        </header>
+
+        <!-- 差し替え: <img class="screenshot" src="images/main.png" width="1440" height="900" alt="(画像の説明)"> -->
+        <div class="placeholder main"><span>main.png (1440 × 900)</span><span>A notification at the bottom right of the screen</span></div>
+
+        <section>
+            <h2>What it does</h2>
+            <p>
+                When Claude Code stops to ask for permission or to ask you a question, and when it finishes working,
+                hooknotice plays a sound and shows a card at the bottom right of the screen.
+            </p>
+            <ul class="features">
+                <li><strong>See the whole request</strong><span>Commands, plans, and questions are shown without truncation. Long one-liners are split into readable lines.</span></li>
+                <li><strong>Answer right there</strong><span>Allow or deny a command, approve a plan, or choose an option. You can also write a message to Claude when you deny.</span></li>
+                <li><strong>Explain</strong><span>Press one button and Claude explains the operation it is asking to run. Each press uses your Claude usage.</span></li>
+                <li><strong>Only when you are away</strong><span>A notification appears after about 6 seconds without an answer. You can change the delay.</span></li>
+                <li><strong>Stack, resize, float</strong><span>Notifications stack without overlapping. Drag an edge to resize one, and it floats on top.</span></li>
+                <li><strong>Your way</strong><span>Choose when to notify, the sound, the width, the text size, and the display in the settings window.</span></li>
+                <li><strong>English and Japanese</strong><span>The text follows the OS language by default. Colors follow light and dark mode.</span></li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Screenshots</h2>
+            <div class="gallery">
+                <figure>
+                    <!-- 差し替え: <img src="images/permission.png" width="1200" height="800" alt="(画像の説明)"> -->
+                    <div class="placeholder shot"><span>permission.png</span><span>1200 × 800</span></div>
+                    <figcaption>Permission request: read the full command, then press OK or Cancel.</figcaption>
+                </figure>
+                <figure>
+                    <!-- 差し替え: <img src="images/question.png" width="1200" height="800" alt="(画像の説明)"> -->
+                    <div class="placeholder shot"><span>question.png</span><span>1200 × 800</span></div>
+                    <figcaption>Multiple-choice question: choose an option or write your own answer.</figcaption>
+                </figure>
+                <figure>
+                    <!-- 差し替え: <img src="images/settings.png" width="1200" height="800" alt="(画像の説明)"> -->
+                    <div class="placeholder shot"><span>settings.png</span><span>1200 × 800</span></div>
+                    <figcaption>Settings window: open it with ⚙ or <code>/hooknotice:settings</code>.</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <section id="install">
+            <h2>Installation</h2>
+            <p>
+                You need macOS, Claude Code, <code>python3</code> (the one bundled with macOS is fine), and
+                <a href="https://docs.astral.sh/uv/">uv</a> (recommended; pip also works).
+            </p>
+            <ol>
+                <li>
+                    In Claude Code, add the marketplace and install the plugin, one line at a time.
+                    <pre tabindex="0"><code>/plugin marketplace add Tri9ster/hooknotice
+/plugin install hooknotice@hooknotice</code></pre>
+                </li>
+                <li>Restart Claude Code (in VS Code, reload the window).</li>
+                <li>When the "hooknotice setup" dialog appears, choose "Run". It downloads PySide6, which draws the notification window.</li>
+            </ol>
+            <!-- 差し替え: <img class="figure" src="images/setup.png" width="560" height="350" alt="(画像の説明)"> -->
+            <div class="placeholder setup"><span>setup.png (1120 × 700)</span><span>The setup dialog</span></div>
+            <p>
+                To check that it works, type <code>/hooknotice:settings</code> in Claude Code and press "Test notification".
+            </p>
+            <p class="note">
+                For setup without uv, updating, uninstalling, and all settings, see the
+                <a href="https://github.com/tri9ster/hooknotice#readme">README</a>.
+            </p>
+        </section>
+
+        <section>
+            <h2>Your data</h2>
+            <p>hooknotice itself does not communicate over the network. External communication happens only in these two cases.</p>
+            <ul>
+                <li><strong>Setup</strong>: when you choose to run it, PySide6 is downloaded from PyPI.</li>
+                <li><strong>Explain</strong>: when you press the button, the operation being requested (the tool name, the working directory, and the input such as the command) is sent to Anthropic through your own <code>claude</code> command.</li>
+            </ul>
+            <p>Commands and Claude's responses shown in notifications are not saved to files.</p>
+        </section>
+
+        <section class="disclaimer">
+            <h2>Disclaimer</h2>
+            <ul>
+                <li>This software comes with no warranty.</li>
+                <li>You are responsible for the results of operations you allow or answer with the notification buttons.</li>
+                <li>hooknotice is an unofficial tool for Claude Code and is not affiliated with Anthropic.</li>
+            </ul>
+        </section>
+
+        <footer>
+            <ul>
+                <li><a href="https://github.com/tri9ster/hooknotice">Source code</a></li>
+                <li><a href="https://github.com/tri9ster/hooknotice#readme">README</a></li>
+                <li><a href="https://github.com/tri9ster/hooknotice/issues">Issues</a></li>
+                <li><a href="https://github.com/tri9ster/hooknotice/blob/main/LICENSE">MIT License</a></li>
+            </ul>
+        </footer>
+    </div>
+</body>
+</html>

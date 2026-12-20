@@ -2,6 +2,8 @@
 
 **English** | [日本語](README.ja.md)
 
+Homepage: <https://tri9ster.github.io/hooknotice/>
+
 When Claude Code stops to ask for permission or to ask you a question, hooknotice plays a sound and shows a
 card-style window with an animated gradient background. It is a Claude Code plugin made of hooks plus two files,
 `hook_notify.py` and `notify_window.py`. No resident daemon or inter-process communication is needed.
