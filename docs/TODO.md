@@ -55,3 +55,8 @@
 - [ ] **TLS インスペクション環境への残りの対応（issue #14）**
   案 A・B（uv 側）は対応済み。残り: pip 経路の証明書（truststore）、`/hooknotice:setup` スキルの追加（手動で再実行）、
   失敗ダイアログへの `UnknownIssuer` 時のヒント、settings スキルの `ModuleNotFoundError: PySide6` の案内。
+- [ ] **ホームページ（2026-12-20）の公開と画像**
+  - 公開: リポジトリの Settings → Pages で Source を「GitHub Actions」にしてから main に入れる。公開後に両方のページを確かめる。
+  - 画像: `site/images/` に `icon.png`・`main.png`・`permission.png`・`question.png`・`settings.png`・`setup.png` を置き、
+    英語・日本語の両ページで枠（`.placeholder`）をコメントの `<img>` に差し替える（`alt` も書く）。favicon も有効にする。
+    済んだら `style.css` の `.placeholder` の節を消す。

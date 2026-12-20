@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-20: ホームページ（GitHub Pages）を作る
+
+### 目的
+- README より短く、何ができるか・どう入れるかが分かる紹介ページを用意する。
+
+### 決めたこと
+- 同じ作者の Folderlet のホームページを参考に、`site/` に英語と日本語のページを置き、GitHub Actions で公開する。
+- 画像はまだ無いので、入れる画像の名前と大きさを書いた枠だけを置く。差し替え用の `<img>` を枠の直前のコメントに書いた。
+- Folderlet の `tools/build-site.sh` は README と共用の画像をまとめるためのもの。hooknotice には共用の画像が無いので作らず、
+  `site/` をそのまま公開する。
+- プラグインの動作は変わらないので、`plugin.json` の version と `specification.md` は変えない。
+
+---
+
 ## 2026-12-12（2回目）: uv sync に UV_SYSTEM_CERTS も渡す
 
 ### 目的

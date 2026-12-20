@@ -31,6 +31,12 @@ Hook の起動に使う Python の名前は OS や入れ方で違う（macOS は
 （`~/.claude/plugins/data/hooknotice-hooknotice/`）に置きます。この環境変数が無いとき（リポジトリから直接動かすとき）は、
 従来どおり本体と同じフォルダの `.venv` と `config.json` を使います（`platform_support.plugin_data_dir` / `venv_dir`）。
 
+### ホームページ（`site/`）
+
+紹介用のページは `site/` に置き、プラグインの本体とは独立している。英語が `index.html`、日本語が `ja/index.html` で、
+`style.css` を共用する（JavaScript と外部の読み込みは無い）。画像は `site/images/` に置く。`main` の `site/` が変わると、
+`.github/workflows/pages.yml` が `site/` をそのまま GitHub Pages に公開する（ビルドは無い）。
+
 ## 2. 処理の流れ
 
 ```

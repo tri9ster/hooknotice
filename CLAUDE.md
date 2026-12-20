@@ -17,6 +17,7 @@ hooknotice は Claude Code のプラグイン（通知ウィンドウ）です�
 - `plugins/hooknotice/.claude-plugin/plugin.json`: `version` を上げたときだけ利用者に更新が届く。利用者に届けたい変更では上げる。
 - `plugins/hooknotice/hook_notify.py` と `platform_support.py`・`hooknotice_config.py`・`messages.py` は
   **標準ライブラリだけ**で書く（Hook はシステムの `python3` で動く）。PySide6 を使うのは `notify_window.py` と `settings_window.py` だけ。
+- `site/`: ホームページ（GitHub Pages）。英語（`index.html`）と日本語（`ja/index.html`）の2本で、片方を変えたらもう片方もそろえる。
 - 書き込むもの（venv・`config.json`）は `CLAUDE_PLUGIN_DATA` に置く。プラグインの本体（`CLAUDE_PLUGIN_ROOT`）には書き込まない。
 - 何が起きても Claude Code の動作を妨げない（Hook は常に exit 0、例外で止めない）。
 - 依存を変えたら `plugins/hooknotice` で `uv lock` を実行し、`uv.lock` も一緒にコミットする。

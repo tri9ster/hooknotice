@@ -2,6 +2,8 @@
 
 [English](README.md) | **日本語**
 
+ホームページ: <https://tri9ster.github.io/hooknotice/ja/>
+
 Claude Codeが許可確認（Permission Request）や質問待ちで停止した時に、通知音を鳴らして
 グラデーション背景のカード型ウィンドウを表示する Claude Code のプラグインです。実体は Hooks と
 `hook_notify.py` / `notify_window.py` の2ファイルで、常駐デーモンやプロセス間通信は不要です。

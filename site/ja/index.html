@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>hooknotice</title>
+    <meta name="description" content="Claude Code が許可や回答を待っているときに通知ウィンドウを出し、その場で答えられる、macOS 向けの Claude Code プラグイン。">
+    <link rel="alternate" hreflang="en" href="https://tri9ster.github.io/hooknotice/">
+    <link rel="alternate" hreflang="ja" href="https://tri9ster.github.io/hooknotice/ja/">
+    <link rel="alternate" hreflang="x-default" href="https://tri9ster.github.io/hooknotice/">
+    <!-- 画像ができたら有効にする: <link rel="icon" href="../images/icon.png" type="image/png"> -->
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="topbar" aria-label="言語">
+            <a href="../" hreflang="en" lang="en">English</a>
+            <span aria-current="page">日本語</span>
+        </nav>
+
+        <header class="hero">
+            <!-- 差し替え: <img class="icon" src="../images/icon.png" width="512" height="512" alt=""> -->
+            <div class="placeholder icon"><span>icon.png</span><span>512 × 512</span></div>
+            <h1>hooknotice</h1>
+            <p class="lead">Claude Code が待っていることを知らせ、通知からそのまま答えられます。</p>
+            <div class="actions">
+                <a class="button primary" href="#install">入れ方</a>
+                <a class="button" href="https://github.com/tri9ster/hooknotice">GitHub で見る</a>
+            </div>
+            <p class="requirement">Claude Code のプラグイン · macOS（Windows は実機で未確認） · 無料（MIT License）</p>
+        </header>
+
+        <!-- 差し替え: <img class="screenshot" src="../images/main.png" width="1440" height="900" alt="(画像の説明)"> -->
+        <div class="placeholder main"><span>main.png（1440 × 900）</span><span>画面の右下に通知が出ているところ</span></div>
+
+        <section>
+            <h2>できること</h2>
+            <p>
+                Claude Code が許可や質問への回答を待って止まったときと、作業が終わったときに、通知音を鳴らし、画面の右下にカードを表示します。
+            </p>
+            <ul class="features">
+                <li><strong>内容を省略せずに表示</strong><span>コマンド、計画、質問を全文表示します。長いワンライナーは、読みやすく改行します。</span></li>
+                <li><strong>その場で回答</strong><span>コマンドの許可と拒否、計画の承認、選択肢の回答ができます。拒否するときは、Claude にメッセージも送れます。</span></li>
+                <li><strong>解説</strong><span>ボタンを押すと、許可を求められている操作を Claude が解説します。押すたびに Claude の利用枠を使います。</span></li>
+                <li><strong>放置したときだけ通知</strong><span>約6秒のあいだ答えなかったときに出ます。待ち時間は変えられます。</span></li>
+                <li><strong>並べる・広げる・浮かせる</strong><span>通知は重ならずに並びます。端をドラッグすると大きさが変わり、最前面に浮きます。</span></li>
+                <li><strong>好みに合わせる</strong><span>通知する場面、音、横幅、文字の大きさ、出すディスプレイを設定画面で選べます。</span></li>
+                <li><strong>日本語と英語</strong><span>表示は、既定で OS の言語に合わせます。配色はライトとダークに合わせて変わります。</span></li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>画面の例</h2>
+            <div class="gallery">
+                <figure>
+                    <!-- 差し替え: <img src="../images/permission.png" width="1200" height="800" alt="(画像の説明)"> -->
+                    <div class="placeholder shot"><span>permission.png</span><span>1200 × 800</span></div>
+                    <figcaption>許可待ち: コマンドの全文を読んで、OK かキャンセルを押します。</figcaption>
+                </figure>
+                <figure>
+                    <!-- 差し替え: <img src="../images/question.png" width="1200" height="800" alt="(画像の説明)"> -->
+                    <div class="placeholder shot"><span>question.png</span><span>1200 × 800</span></div>
+                    <figcaption>選択肢の質問: 選択肢から選ぶか、自分の言葉で答えます。</figcaption>
+                </figure>
+                <figure>
+                    <!-- 差し替え: <img src="../images/settings.png" width="1200" height="800" alt="(画像の説明)"> -->
+                    <div class="placeholder shot"><span>settings.png</span><span>1200 × 800</span></div>
+                    <figcaption>設定画面: ⚙ か <code>/hooknotice:settings</code> で開きます。</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <section id="install">
+            <h2>入れ方</h2>
+            <p>
+                macOS、Claude Code、<code>python3</code>（macOS 標準のもので可）、
+                <a href="https://docs.astral.sh/uv/">uv</a>（推奨。pip でも可）が必要です。
+            </p>
+            <ol>
+                <li>
+                    Claude Code で、マーケットプレイスを追加し、プラグインを入れます。1行ずつ実行してください。
+                    <pre tabindex="0"><code>/plugin marketplace add Tri9ster/hooknotice
+/plugin install hooknotice@hooknotice</code></pre>
+                </li>
+                <li>Claude Code を再起動します（VS Code はウィンドウの再読み込み）。</li>
+                <li>「hooknotice の準備」ダイアログが出たら、「実行する」を選びます。通知ウィンドウの表示に使う PySide6 をダウンロードします。</li>
+            </ol>
+            <!-- 差し替え: <img class="figure" src="../images/setup.png" width="560" height="350" alt="(画像の説明)"> -->
+            <div class="placeholder setup"><span>setup.png（1120 × 700）</span><span>準備の確認ダイアログ</span></div>
+            <p>
+                動作を確かめるには、Claude Code で <code>/hooknotice:settings</code> と入力し、「テスト通知」を押します。
+            </p>
+            <p class="note">
+                uv を使わない準備、更新、アンインストール、すべての設定は、
+                <a href="https://github.com/tri9ster/hooknotice/blob/main/README.ja.md">README</a> を見てください。
+            </p>
+        </section>
+
+        <section>
+            <h2>データの扱い</h2>
+            <p>hooknotice 自体は通信しません。外部との通信が起きるのは、次の2つだけです。</p>
+            <ul>
+                <li><strong>準備</strong>: 実行を選んだときに、PyPI から PySide6 をダウンロードします。</li>
+                <li><strong>解説</strong>: ボタンを押したときに、許可を求めている操作の内容（ツール名、作業ディレクトリ、コマンドなどの入力）を、ご自身の <code>claude</code> コマンドを通して Anthropic に送ります。</li>
+            </ul>
+            <p>通知に表示したコマンドや Claude の返答は、ファイルに保存しません。</p>
+        </section>
+
+        <section class="disclaimer">
+            <h2>免責事項</h2>
+            <ul>
+                <li>このソフトウェアは無保証です。</li>
+                <li>通知のボタンで許可・回答した操作の結果は、利用者の責任となります。</li>
+                <li>hooknotice は Claude Code 用の非公式ツールで、Anthropic とは関係ありません。</li>
+            </ul>
+        </section>
+
+        <footer>
+            <ul>
+                <li><a href="https://github.com/tri9ster/hooknotice">ソースコード</a></li>
+                <li><a href="https://github.com/tri9ster/hooknotice/blob/main/README.ja.md">README</a></li>
+                <li><a href="https://github.com/tri9ster/hooknotice/issues">Issues</a></li>
+                <li><a href="https://github.com/tri9ster/hooknotice/blob/main/LICENSE">MIT License</a></li>
+            </ul>
+        </footer>
+    </div>
+</body>
+</html>
